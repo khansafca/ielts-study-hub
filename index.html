@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#354024"><link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>IELTS Study Hub</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#354024"><link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><title>IELTS Study Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Della+Respira&display=swap" rel="stylesheet">
 <link rel="preload" href="fonts/healing.otf" as="font" type="font/otf" crossorigin>
@@ -451,6 +451,27 @@ a.btn{text-decoration:none}
 .es-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .es-back{display:none}
 @media (max-width:900px){.es-wrap{grid-template-columns:1fr}.es-list{position:static;max-height:none}.es-wrap.has-sel .es-list{display:none}.es-back{display:inline-flex}.es-empty{display:none}}
+
+/* collapsible sidebar (desktop) */
+.brand-row{display:flex;align-items:center;gap:6px}
+.brand-row .brand{flex:1;min-width:0}
+.side-tog{flex:none;width:36px;height:36px;border-radius:10px;border:1px solid rgb(239 229 211/.18);background:rgb(239 229 211/.06);color:var(--side-ink);display:grid;place-items:center;cursor:pointer}
+.side-tog:hover{background:rgb(239 229 211/.14)}
+.side-tog svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}
+.app{transition:grid-template-columns .25s}
+body.side-mini .app{grid-template-columns:84px minmax(0,1fr)}
+body.side-mini .side{padding:18px 10px 14px;overflow-x:hidden}
+body.side-mini .brand-row{flex-direction:column;gap:10px}
+body.side-mini .brand{padding:0;justify-content:center}
+body.side-mini .brand div,body.side-mini .search,body.side-mini .nav a div,body.side-mini .side-foot img,body.side-mini .side-foot q,body.side-mini .sync span,body.side-mini .bk-row,body.side-mini .inst-btn,body.side-mini .theme-btn span{display:none}
+body.side-mini .side-tog svg{transform:rotate(180deg)}
+body.side-mini .nav a{justify-content:center;padding:6px 0}
+body.side-mini .side-foot{padding:10px 0 0;display:grid;justify-items:center;gap:10px}
+body.side-mini .theme-btn{width:44px;padding:0;justify-content:center}
+body.side-mini .sync{justify-content:center;margin:0}
+.inst-btn{width:100%;margin-top:8px;font-weight:600}
+@media(max-width:900px){.side-tog{display:none}body.side-mini .app{grid-template-columns:minmax(0,1fr)}
+body.side-mini .side{padding:22px 16px 16px}body.side-mini .brand div,body.side-mini .search,body.side-mini .nav a div,body.side-mini .side-foot img,body.side-mini .side-foot q,body.side-mini .sync span,body.side-mini .bk-row,body.side-mini .theme-btn span{display:revert}body.side-mini .nav a{justify-content:flex-start;padding:6px 10px}body.side-mini .brand-row{flex-direction:row}}
 /* ---------- theme toggle ---------- */
 .theme-btn{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border-radius:12px;border:1px solid rgb(239 229 211/.18);background:rgb(239 229 211/.06);color:var(--side-ink);padding:0 12px;cursor:pointer;font-size:15px}
 .theme-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6}
@@ -609,10 +630,10 @@ a.btn{text-decoration:none}
 <div class="scrim" id="scrim"></div>
 <div class="app">
 <aside class="side" aria-label="Main navigation">
-  <a class="brand" href="#dashboard"><img src="img/wax-seal.webp" alt=""><div><b>IELTS<br>Study Hub</b><span>Track · Practise · Improve</span></div></a>
+  <div class="brand-row"><a class="brand" href="#dashboard" title="IELTS Study Hub"><img src="img/wax-seal.webp" alt=""><div><b>IELTS<br>Study Hub</b><span>Track · Practise · Improve</span></div></a><button class="side-tog" id="sideTog" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button></div>
   <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="search" type="search" placeholder="Search anything…" aria-label="Search question types, vocabulary and questions" autocomplete="off"><div class="results" id="results"></div></div>
   <nav class="nav" id="nav"></nav>
-  <div class="side-foot"><button class="theme-btn" style="margin-bottom:10px" aria-label="Switch light or dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg><span>Dark mode</span></button><img src="img/moss.webp" alt=""><q>The best view comes after the hardest climb.</q><div class="sync" id="sync"><i></i><span>Saved in this browser</span></div><div class="bk-row"><button class="bk-btn" id="bkOut" title="Download all your practice history as a file">Back up</button><button class="bk-btn" id="bkIn" title="Add the history from a backup file">Restore</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div></div>
+  <div class="side-foot"><button class="theme-btn" style="margin-bottom:10px" aria-label="Switch light or dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg><span>Dark mode</span></button><img src="img/moss.webp" alt=""><q>The best view comes after the hardest climb.</q><div class="sync" id="sync"><i></i><span>Saved in this browser</span></div><button class="bk-btn inst-btn" id="instBtn" hidden title="Install IELTS Study Hub as an app on this device">⤓ Install app</button><div class="bk-row"><button class="bk-btn" id="bkOut" title="Download all your practice history as a file">Back up</button><button class="bk-btn" id="bkIn" title="Add the history from a backup file">Restore</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div></div>
 </aside>
 <main class="main" id="main"></main>
 </div>
@@ -783,6 +804,26 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => { if (e.target.id === 'bkFile' && e.target.files[0]) { backupIn(e.target.files[0]); e.target.value = ''; } });
 
+/* ---------------- collapsible sidebar + install as app ---------------- */
+function setMini(on) {
+  document.body.classList.toggle('side-mini', on);
+  const b = $('#sideTog'); if (b) { b.setAttribute('aria-expanded', String(!on)); b.setAttribute('aria-label', on ? 'Expand sidebar' : 'Collapse sidebar'); b.title = on ? 'Expand sidebar' : 'Collapse sidebar'; }
+  try { localStorage.setItem('ielts-side-mini', on ? '1' : ''); } catch (e) {}
+}
+try { if (localStorage.getItem('ielts-side-mini') === '1') setMini(true); } catch (e) {}
+document.addEventListener('click', e => { if (e.target.closest('#sideTog')) setMini(!document.body.classList.contains('side-mini')); });
+let installEvt = null;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; const b = $('#instBtn'); if (b) b.hidden = false; });
+window.addEventListener('appinstalled', () => { installEvt = null; const b = $('#instBtn'); if (b) b.hidden = true; toast('Installed – open IELTS Study Hub from your apps'); });
+// iPhone/iPad Safari never fires beforeinstallprompt: show the button with instructions instead
+if (document.querySelector('link[rel=manifest]') && !isStandalone() && /iPhone|iPad|iPod/.test(navigator.userAgent)) { const b = $('#instBtn'); if (b) b.hidden = false; }
+document.addEventListener('click', async e => {
+  if (!e.target.closest('#instBtn')) return;
+  if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (er) {} installEvt = null; $('#instBtn').hidden = true; }
+  else toast('On iPhone/iPad: tap the Share button ⬆︎ in Safari, then “Add to Home Screen”.');
+});
+
 let tts = null;
 // Outside Claude (the offline file) there is no Claude voice: use the browser's own English voice instead.
 function browserTTS() {
@@ -847,7 +888,7 @@ const PAGES = [
   {id: 'vocabulary', name: 'Vocabulary', sub: 'Word bank and flashcards', icon: 'stamp-orchid'},
   {id: 'mock-tests', name: 'Mock Tests', sub: 'Band scores', icon: 'wax-seal'},
   {id: 'planner', name: 'Planner', sub: 'Tasks and deadlines', icon: 'folder-moss'}];
-$('#nav').innerHTML = PAGES.map(p => `<a href="#${p.id}" data-page="${p.id}"><img src="img/${p.icon}.webp" alt="" width="42" height="36"><div><span>${p.name}</span><small>${p.sub}</small></div></a>`).join('');
+$('#nav').innerHTML = PAGES.map(p => `<a href="#${p.id}" data-page="${p.id}" title="${p.name}"><img src="img/${p.icon}.webp" alt="" width="42" height="36"><div><span>${p.name}</span><small>${p.sub}</small></div></a>`).join('');
 const UI = {tab: {}, logFilter: 'All', logQ: '', vf: 'All', vq: '', flash: null, flashFlip: false, planF: 'All', analyse: 'Reading', room: {part: 1, i: 0, draft: false}, trapFlip: {}};
 let page = 'dashboard';
 function hero(img, title, sub, decoA, decoB, extra = '') {
