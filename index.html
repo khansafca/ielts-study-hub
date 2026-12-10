@@ -472,6 +472,9 @@ body.side-mini .sync{justify-content:center;margin:0}
 .inst-btn{width:100%;margin-top:8px;font-weight:600}
 @media(max-width:900px){.side-tog{display:none}body.side-mini .app{grid-template-columns:minmax(0,1fr)}
 body.side-mini .side{padding:22px 16px 16px}body.side-mini .brand div,body.side-mini .search,body.side-mini .nav a div,body.side-mini .side-foot img,body.side-mini .side-foot q,body.side-mini .sync span,body.side-mini .bk-row,body.side-mini .theme-btn span{display:revert}body.side-mini .nav a{justify-content:flex-start;padding:6px 10px}body.side-mini .brand-row{flex-direction:row}}
+
+#audProg progress{width:100%;height:8px;margin:6px 0;accent-color:var(--accent)}
+#audProg{display:block}
 /* ---------- theme toggle ---------- */
 .theme-btn{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border-radius:12px;border:1px solid rgb(239 229 211/.18);background:rgb(239 229 211/.06);color:var(--side-ink);padding:0 12px;cursor:pointer;font-size:15px}
 .theme-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6}
@@ -1520,7 +1523,11 @@ const IDB = {
   db: null,
   open() { return new Promise(res => { try { const r = indexedDB.open('ielts-hub', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { IDB.db = r.result; res(true); }; r.onerror = () => res(false); } catch (e) { res(false); } }); },
   get(k) { return new Promise(res => { try { const q = IDB.db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(null); } catch (e) { res(null); } }); },
-  put(k, v) { return new Promise(res => { try { const t = IDB.db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => res(true); t.onerror = () => res(false); } catch (e) { res(false); } }); },
+  // resolves true when stored, false on any failure; 'quota' when the browser is out of space. Never hangs.
+  put(k, v) { return new Promise(res => { let done = false; const fin = x => { if (!done) { done = true; clearTimeout(tm); res(x); } }; const tm = setTimeout(() => fin(false), 120000);
+    try { const t = IDB.db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => fin(true);
+      t.onerror = t.onabort = () => { const er = t.error || {}; fin(/quota/i.test(er.name || '') || /quota|space/i.test(er.message || '') ? 'quota' : false); };
+    } catch (e) { fin(/quota/i.test(e && e.name || '') ? 'quota' : false); } }); },
   keys() { return new Promise(res => { try { const q = IDB.db.transaction('kv').objectStore('kv').getAllKeys(); q.onsuccess = () => res(q.result || []); q.onerror = () => res([]); } catch (e) { res([]); } }); },
   del(k) { return new Promise(res => { try { const t = IDB.db.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = () => res(true); } catch (e) { res(false); } }); }
 };
@@ -1557,17 +1564,42 @@ function audioKey(f) {
   const b = p.match(/IELTS[\s_-]*(1[0-9])/i); m = f.name.match(/t(?:est)?[\s_-]*(\d)[\s_-]*(?:part|audio|p)[\s_-]*(\d)/i);
   return b && m ? `c${b[1]}t${m[1]}p${m[2]}` : null;
 }
+let audJob = null;
+const mb = b => (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' MB';
+let audLast = '';
+function audMsg(html) { audLast = html; const p = $('#audProg'); if (p) p.innerHTML = html; }
+const audProgHTML = () => audLast;
 async function addAudio(files) {
-  let n = 0; const keep = $('#audKeep')?.checked !== false && IDB.db;
   const list = [...files].filter(f => /\.mp3$/i.test(f.name));
-  for (const f of list) {
-    const k = audioKey(f); if (!k) continue;
-    AUD[k] = URL.createObjectURL(f); n++;
-    if (keep) { const ok = await IDB.put('a:' + k, f); if (ok) audSaved++; $('#audProg') && ($('#audProg').textContent = `Saving on this device… ${n}/${list.length}`); }
+  const matched = [], unknown = [];
+  for (const f of list) { const k = audioKey(f); if (k) matched.push([k, f]); else unknown.push(f.name); }
+  // 1) usable straight away, for this visit
+  for (const [k, f] of matched) AUD[k] = URL.createObjectURL(f);
+  rerender();
+  toast(matched.length ? `${matched.length} audio files ready${unknown.length ? ` · ${unknown.length} not recognised` : ''}` : 'No matching Cambridge audio files found');
+  if (unknown.length) console.warn('Unrecognised audio files:', unknown);
+  const keep = $('#audKeep')?.checked !== false && (IDB.db || await IDB.open());
+  if (!keep || !matched.length) return;
+  // 2) remember on this device in the background, skipping what is already stored
+  const have = new Set((await IDB.keys()).filter(k => String(k).startsWith('a:')).map(k => k.slice(2)));
+  const todo = matched.filter(([k]) => !have.has(k));
+  if (!todo.length) { audMsg('All of these are already saved on this device.'); return; }
+  try { const est = await navigator.storage?.estimate?.(); const need = todo.reduce((a, [, f]) => a + f.size, 0);
+    if (est && est.quota && est.quota - est.usage < need) audMsg(`⚠︎ This browser offers ${mb(est.quota - est.usage)} of storage here; these files need ${mb(need)}. Some may only work for this visit.`); } catch (e) {}
+  const job = audJob = {stop: false}; const total = todo.reduce((a, [, f]) => a + f.size, 0); let doneB = 0, saved = 0, failed = 0;
+  for (const [k, f] of todo) {
+    if (job.stop || audJob !== job) return;
+    audMsg(`Saving on this device… ${saved}/${todo.length} files (${mb(doneB)} of ${mb(total)}) <progress max="${total}" value="${doneB}"></progress> <button class="btn small ghost" id="audStop">Stop saving</button>`);
+    const ok = await IDB.put('a:' + k, f);
+    if (ok === true) { saved++; audSaved++; }
+    else if (ok === 'quota') { audMsg(`⚠︎ Your browser ran out of storage after ${saved} files. The other ${todo.length - saved} still work <b>for this visit</b>. To keep them, load one book's folder at a time, or use the GitHub / offline version, which gets more space.`); rerender(); return; }
+    else failed++;
+    doneB += f.size;
   }
-  toast(n ? `${n} audio files ready` : 'No matching Cambridge audio files found');
+  audMsg(`✓ Saved ${saved} file${saved === 1 ? '' : 's'} on this device${failed ? ` · ${failed} could not be saved (they still work this visit)` : ''}.`);
   rerender();
 }
+document.addEventListener('click', e => { if (e.target.closest('#audStop') && audJob) { audJob.stop = true; audMsg('Stopped. Files already saved stay saved; the rest work for this visit.'); } });
 const audCount = () => Object.keys(AUD).length;
 const typeOfW1 = t => { const s = t.toLowerCase(); const hits = [['map', /\bmaps?\b|\bplans?\b/], ['process', /diagram|process|stages/], ['pie', /pie chart/], ['bar', /bar (chart|graph)/], ['line', /line graph|\bgraph\b/], ['table', /\btable\b/]].filter(([, r]) => r.test(s)).map(x => x[0]);
   const N = {map: 'Task 1 – Map', process: 'Task 1 – Process diagram', pie: 'Task 1 – Pie chart', bar: 'Task 1 – Bar chart', line: 'Task 1 – Line graph', table: 'Task 1 – Table'};
@@ -1603,7 +1635,7 @@ function setupCard() {
   return `<section class="card" style="margin-bottom:18px"><div class="card-h"><h2>${ico('book')}Your practice materials</h2><span class="small muted">Kept on this device only – nothing is uploaded</span></div>
   <div class="setup"><div class="drop ${PACK ? 'ok' : ''}"><b style="font-family:var(--f-head);font-size:18px">1. Practice pack (.json)</b><span class="small">${PACK ? `Loaded: ${nT} tests from Cambridge ${[...new Set(PACK.tests.map(t => t.book))].join(', ')} · ${PACK.vocab?.length || 0} vocabulary terms` : 'Choose the file “IELTS_Practice_Pack_Cambridge_10-19.json” I sent you in the chat.'}</span><input type="file" id="packIn" accept=".json,application/json" aria-label="Choose practice pack file"></div>
   <div class="drop ${nA >= NAUD() ? 'ok' : ''}"><b style="font-family:var(--f-head);font-size:18px">2. Listening audio (mp3)</b><span class="small">${nA ? `${nA} of ${NAUD()} audio parts ready${audSaved ? ' · saved on this device' : ' · for this visit only'}` : 'Select your “Cambridge IELTS … Audio” folders for books 10–19 (or all the mp3 files at once).'}</span>
-  <input type="file" id="audDir" webkitdirectory multiple aria-label="Choose audio folder"><label class="small"><input type="checkbox" id="audKeep" checked> Remember audio on this device</label><span id="audProg" class="small muted"></span>
+  <input type="file" id="audDir" webkitdirectory multiple aria-label="Choose audio folder"><label class="small"><input type="checkbox" id="audKeep" checked> Remember audio on this device</label><span id="audProg" class="small muted">${audProgHTML()}</span>
   <details style="border:0;margin:0;padding:0"><summary class="small">Can't pick a folder?</summary><input type="file" id="audFiles" accept="audio/mpeg,.mp3" multiple aria-label="Choose audio files"></details></div></div></section>`;
 }
 function startBtn(attrs, label = 'Start') { return `<button class="btn small primary" data-act="mx" ${attrs}>${ico('play')}${label}</button>`; }
