@@ -1,12 +1,7 @@
 # IELTS Study Hub
 
 My personal IELTS practice site: road to band 7, mock exams, writing, speaking, vocabulary.
-
-## Deploy on GitHub Pages
-1. Create a new repository on GitHub (for example `ielts-study-hub`).
-2. Upload **everything in this folder** (keep the `img`, `fonts` and `icons` folders).
-3. Repository → **Settings → Pages** → Source: **Deploy from a branch** → Branch: `main`, folder `/ (root)` → Save.
-4. After a minute the site is live at `https://<your-username>.github.io/ielts-study-hub/`.
+It contains IELTS Cambridge Academic Books 10 to 19 with audio.
 
 ## Install it as an app
 - **Android / Chrome / Edge:** open the site → menu → **Install app** (or *Add to Home screen*).
